@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+artifacts/
+.env*
+*credentials*.json
+*service-account*.json
+settings.json

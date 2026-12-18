@@ -1,0 +1,22 @@
+# Milestone 1 compatibility log
+
+Windows 11 Pro x64 build 26300, .NET Desktop Runtime 10.0.16. Automated tests cover the coordinator, mock, selection checks, native layouts, independent Unicode handle duplication, size limits and clipboard ownership policy. A process smoke test confirmed startup, duplicate instance exit and orderly shutdown. These checks do not send input to other apps or modify the live clipboard.
+
+## M1.1 retest
+
+The tester confirmed 100% first-press success in both Windows 11 Notepad and Chrome's Google Translate input after the M1.1 watcher fix, including `--delay-ms=3000`. Trial counts, app versions and separate clipboard, undo and empty-selection results were not reported.
+
+The first M1.1 traces showed keyboard cancellation before shortcut release. With the revised watcher, expect `[KEYS_RELEASED]` and `[COPY]` with a restored sequence before `[WATCH] armed`. Confirm `[WATCH] disarmed` precedes `[PASTE] sending`. During the delay a physical key press should report `[CANCEL] keyboard input (phase=transform, kind=keydown)` without sending a paste.
+
+Launch with `dotnet run --project src/FixKey -- --debug --delay-ms=3000`. Switch apps before each attempt. Use a single Alt+Q. Verify motion alone allows paste, then test Escape, typing, clicking another field and switching windows separately. Each should cancel. Exit through the tray, add `--fail` and check for a simulated failure after the transform. The trace contains timings, status labels, window/process identifiers, sequence numbers and lengths only. A successful paste log indicates input dispatch. Check the actual result in the editor.
+
+| Editor | First Alt+Q | Three-second delay | Original clipboard | Single Ctrl+Z | No selection |
+|---|---|---|---|---|---|
+| Windows 11 Notepad | Passed | Passed | Pending | Pending | Pending |
+| Chrome / Google Translate | Passed | Passed | Pending | Pending | Pending |
+| VS Code | Pending | Untested | Pending | Pending | Pending |
+| Word | Pending | Untested | Pending | Pending | Pending |
+
+Use disposable text and clipboard contents. Copy a marker, select “teh documents recieve grammer fixes” and release Alt+Q. Move the pointer without clicking during the delay. Expect “the documents receive grammar fixes”. Undo once and paste the marker in a separate field. Repeat with multiline text and emoji. Test a focus switch during a simulated delay, failure, an empty selection and a new copy during the delay.
+
+Check HTML, RTF, bitmap, DIB and file-drop restoration separately. Private formats, owner-display data, legacy metafile pictures and palettes are skipped. The aggregate backup limit is 25 MiB. Fallback cannot distinguish an editor's automatic whole-line copy from a selection if selection metadata is unavailable. Some apps use a separate clipboard owner process and may be skipped. The editor controls undo and how quickly it reads a paste.
