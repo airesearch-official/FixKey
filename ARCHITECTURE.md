@@ -50,6 +50,8 @@ FixKey/
       ClipboardService.cs
       InputService.cs
       PopupPlacement.cs
+      PopupSession.cs
+      MenuInputScope.cs
       StartupService.cs
     Providers/
       ProviderFactory.cs
@@ -112,7 +114,7 @@ Use the Windows Desktop framework for WPF, UI Automation and WinForms `NotifyIco
 
 M1 groups hotkey and WinEvent handling in HotkeyService, clipboard transactions in SelectionService, and tray lifetime in App. Directory.Build.props sets the shared target and language version. The offline mock uses a 100 ms default delay and a 300 ms paste grace period pending manual calibration.
 
-During capture, only the foreground window hook monitors for focus changes. After copy and clipboard restoration succeed, RewriteCoordinator arms TransformWatch for raw input and control focus changes. It stays armed through asynchronous selection validation. SelectionService disarms it before Ctrl+V. Cancellation, failure and unchanged results also dispose the watch. A device-backed key-down or button press cancels the transform. Pointer movement, releases and packets without a device handle are ignored. Diagnostics record the phase and event kind without the key identity.
+During capture, only the foreground window hook monitors for focus changes. After capture and any menu interaction, RewriteCoordinator arms TransformWatch for raw input and control focus changes. It stays armed through asynchronous selection validation. SelectionService disarms it before Ctrl+V. Cancellation, failure and unchanged results also dispose the watch. A device-backed key-down or button press cancels the transform. Pointer movement, releases and packets without a device handle are ignored. Diagnostics record the phase and event kind without the key identity.
 
 Centralize typed P/Invoke in NativeMethods with pointer-sized handles, explicit ownership and checked return values. Use a hidden top-level HwndSource for messages and clipboard ownership.
 
@@ -120,7 +122,7 @@ Centralize typed P/Invoke in NativeMethods with pointer-sized handles, explicit 
 
 Register `Alt+Q` and `Ctrl+Alt+F` with `RegisterHotKey` and `MOD_NOREPEAT`. Route `WM_HOTKEY` to the coordinator. Report conflicts by chord. Apply edited bindings transactionally and roll back on failure. Pin the foreground HWND immediately. If Alt is still held, send a nonprinting menu mask. Poll the shortcut and modifiers every 15 ms for up to 1.2 seconds, let menu focus settle for 35 ms, then capture the focused control. Recheck the chord immediately before Ctrl+C and Ctrl+V. Treat child accessibility events as hints and verify actual focus with GetGUIThreadInfo. Never release the user's held keys.
 
-Before opening UI, record `GetForegroundWindow`, process/thread IDs, `GetGUIThreadInfo` focused child and caret, cursor point, and available UI Automation element and selection range. Reject passwords and confirmed zero-length selections using UIA TextPattern or EM_GETSEL. When metadata is absent, use guarded Ctrl+C and a fresh WM_CLIPBOARDUPDATE. Reject empty or unchanged fallback captures. Editors without metadata may copy a whole line.
+Before opening UI, record `GetForegroundWindow`, process/thread IDs, `GetGUIThreadInfo` focused child and caret, cursor point, and available UI Automation element and selection range. Reject passwords and confirmed zero-length selections using UIA TextPattern or EM_GETSEL. When metadata is absent, use guarded Ctrl+C and a fresh WM_CLIPBOARDUPDATE. Accept non-empty text only after the sequence changes and the target process owns the copy, even when the text matches the previous clipboard. Editors without metadata may copy a whole line.
 
 ### 2. Copy and immediately restore
 
@@ -133,14 +135,14 @@ There is no clipboard lock during the menu or HTTP request. Track the restored s
 
 ### 3. Choose and transform
 
-Alt+Q opens a compact borderless action menu. Keys 1–5, arrows, Enter, Escape and mouse clicks choose or cancel. The fifth entry opens saved custom presets or setup when empty. Ctrl+Alt+F goes directly to grammar repair. Show a non-activating, click-through “Fixing...” pill during work. Dismiss on every terminal path.
+After capture and clipboard restoration, Alt+Q opens a compact borderless action menu on the hotkey dispatcher. Keys 1–5, arrows, Enter, Escape and mouse clicks choose or cancel. The fifth entry expands two inline actions, numbered 6 and 7, for translation and concise bullet points. M4 will add persistent presets. Ctrl+Alt+F goes directly to grammar repair. Show a non-activating, click-through “Fixing...” pill during work. Dismiss on every terminal path.
 
 Map the caret rectangle to screen pixels with ClientToScreen, falling back to GetCursorPos. Use PerMonitorV2 awareness, MonitorFromPoint and GetMonitorInfo to fit the measured window above or below the anchor inside the work area. Convert pixels to WPF units at the target monitor DPI. Respect negative coordinates and scaling changes.
 
 ### 4. Revalidate and paste once
 
-- Track foreground and focus events with scoped out-of-context WinEvent hooks. Allow only the original target and FixKey's own menu. If the user switches away, cancel even if they later return. Dismiss the menu and restore the target immediately after choosing, before waiting for AI. Use [SetForegroundWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow) only from our menu and verify success. Never fight the user's focus.
-- Recheck HWND validity, process/thread, focused control, range and exact selected text after the response. Never send a second Ctrl+C. Compare metadata where available and cancel on a click, typing, Escape or a confirmed focus change. A slow UIA probe falls back to available native evidence and the guarded copy. If the selection moved, is ambiguous or disappeared, discard the automatic paste. Never paste on timeout, rejection, empty output, cancellation or unchanged output.
+- The original target must remain in the foreground. Both popups use WS_EX_NOACTIVATE. The menu returns MA_NOACTIVATE on WM_MOUSEACTIVATE to accept clicks without taking focus. While it is visible, scoped WH_KEYBOARD_LL and WH_MOUSE_LL hooks consume menu navigation, pass unrelated typing through and dismiss on outside clicks. Dispose both hooks before the transform. Foreground changes cancel the session.
+- Recheck HWND validity, process/thread, focused control, range and exact selected text after the response. Never send a second Ctrl+C. For a clipboard-only capture, Chromium may supply a new accessibility element after warm-up. Accept a newly resolved non-empty selection on the same native target when the normalized text or the raw length matches. A same-length change can be indistinguishable in this fallback. Previously known ranges and UIA text still require agreement. Cancel on a click, typing, Escape or a confirmed focus change. A slow UIA probe falls back to available native evidence and the guarded copy. If the selection moved, is ambiguous or disappeared, discard the automatic paste. Never paste on timeout, rejection, empty output, cancellation or unchanged output.
 - Snapshot again before staging Unicode text. Mark FixKey writes to exclude history and cloud sync where supported. Recheck target and clipboard immediately before one Ctrl+V. Check the [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput) count. Never retry uncertain input or elevate to cross privilege boundaries.
 - Keep the result available while the editor reads it. Prefer an observable edit or clipboard read signal with a bounded grace period calibrated in M1. Restore in finally using the same ownership checks. Do not simulate deletion, type character by character or issue automatic undo.
 

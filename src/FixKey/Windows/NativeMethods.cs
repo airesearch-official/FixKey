@@ -27,6 +27,20 @@ internal static class NativeMethods
     [DllImport(User)] internal static extern bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint key);
     [DllImport(User)] internal static extern bool UnregisterHotKey(nint hwnd, int id);
     [DllImport(User)] internal static extern nint GetForegroundWindow();
+    internal delegate nint InputHook(int code, nint message, nint data);
+    [DllImport(User, EntryPoint = "SetWindowsHookExW")]
+    internal static extern nint SetWindowsHookEx(int type, InputHook hook, nint module, uint thread);
+    [DllImport(User)] internal static extern bool UnhookWindowsHookEx(nint hook);
+    [DllImport(User)] internal static extern nint CallNextHookEx(nint hook, int code, nint message, nint data);
+    [DllImport(Kernel, EntryPoint = "GetModuleHandleW")] internal static extern nint GetModuleHandle(nint name);
+    [DllImport(User)] internal static extern bool GetWindowRect(nint hwnd, out NativeRect bounds);
+    [DllImport(User, EntryPoint = "SetWindowLongW")] internal static extern int SetWindowLong(nint hwnd, int index, int value);
+    [DllImport(User)] internal static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport(User)] internal static extern nint MonitorFromPoint(Point point, uint flags);
+    [DllImport(User, EntryPoint = "GetMonitorInfoW")] internal static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+    [DllImport("shcore.dll")] internal static extern int GetDpiForMonitor(nint monitor, int type, out uint x, out uint y);
+    internal struct NativeRect { public int Left, Top, Right, Bottom; }
+    internal struct MonitorInfo { public int Size; public NativeRect Bounds, Work; public uint Flags; }
     [DllImport(User)] internal static extern bool GetCursorPos(out Point point);
     [DllImport(User)] internal static extern bool ClientToScreen(nint window, ref Point point);
     [DllImport(User)] internal static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);

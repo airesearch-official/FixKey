@@ -11,7 +11,7 @@ internal sealed class SelectionService(nint hwnd, TargetWindow target, Func<long
     public TransformWatch Watch { get; } = watch;
     private TargetWindow.Metadata? metadata;
     private uint restoredSequence;
-    private string? captured;
+    private string captured = "";
     internal (Point Cursor, Point? Caret) Position { get; } = target.CapturePosition();
 
     private static void Ensure(bool condition, string reason)
@@ -42,8 +42,8 @@ internal sealed class SelectionService(nint hwnd, TargetWindow target, Func<long
         finally { CloseClipboard(); }
     }
 
-    internal static bool Accept(string? value, string? previous, bool known) =>
-        !string.IsNullOrWhiteSpace(value) && (known || value != previous);
+    internal static bool Accept(string? value, uint before, uint after, bool notified, bool targetOwner) =>
+        notified && before != after && targetOwner && !string.IsNullOrWhiteSpace(value);
 
     private static string Normalize(string value) => value.ReplaceLineEndings("\n");
 
@@ -58,6 +58,7 @@ internal sealed class SelectionService(nint hwnd, TargetWindow target, Func<long
         var timer = Stopwatch.StartNew();
         Diagnostics.Log("COPY", $"start seq={sequence}");
         long initial = updates();
+        uint? observed = null;
         try
         {
             InputService.Send('C');
@@ -65,7 +66,13 @@ internal sealed class SelectionService(nint hwnd, TargetWindow target, Func<long
             while (timer.ElapsedMilliseconds < 1200)
             {
                 await Task.Delay(12);
-                if (updates() != initial && GetClipboardSequenceNumber() != sequence && GetClipboardOwner() != 0) break;
+                var current = GetClipboardSequenceNumber();
+                if (timer.ElapsedMilliseconds <= 1200 && updates() != initial && current != sequence &&
+                    target.Owns(GetClipboardOwner()))
+                {
+                    observed = current;
+                    break;
+                }
             }
         }
         finally
@@ -73,6 +80,7 @@ internal sealed class SelectionService(nint hwnd, TargetWindow target, Func<long
             if (GetClipboardSequenceNumber() != sequence && target.Owns(GetClipboardOwner()))
             {
                 uint copied = GetClipboardSequenceNumber();
+                Ensure(observed == null || observed == copied, "clipboard replaced after copy notification");
                 await OpenAsync(restoring: true);
                 try
                 {
@@ -80,9 +88,13 @@ internal sealed class SelectionService(nint hwnd, TargetWindow target, Func<long
                         "clipboard changed while opening copy");
                     try
                     {
-                        if (updates() != initial)
-                            captured = ClipboardSnapshot.ReadText(GetClipboardData(13));
-                        else Diagnostics.Log("COPY", "WM_CLIPBOARDUPDATE timeout");
+                        if (observed == copied)
+                        {
+                            string? value = ClipboardSnapshot.ReadText(GetClipboardData(13));
+                            if (Accept(value, sequence, copied, updates() != initial, target.Owns(GetClipboardOwner())))
+                                captured = value!;
+                        }
+                        else Diagnostics.Log("COPY", "copy timed out or sequence changed");
                     }
                     finally
                     {
@@ -91,7 +103,7 @@ internal sealed class SelectionService(nint hwnd, TargetWindow target, Func<long
                 }
                 finally { CloseClipboard(); }
                 restoredSequence = GetClipboardSequenceNumber();
-                Diagnostics.Log("COPY", $"seq={copied} len={captured?.Length ?? 0} ms={timer.ElapsedMilliseconds} restored={restoredSequence}");
+                Diagnostics.Log("COPY", $"seq={copied} len={captured.Length} ms={timer.ElapsedMilliseconds} restored={restoredSequence}");
             }
             else
             {
@@ -100,13 +112,10 @@ internal sealed class SelectionService(nint hwnd, TargetWindow target, Func<long
             }
         }
         Check(token);
-        if (!Accept(captured, backup.OriginalText, metadata.Known))
-        {
-            Diagnostics.Log("COPY", string.IsNullOrWhiteSpace(captured) ? "empty capture" : "unchanged fallback");
-            throw new SessionError("No new selection detected. Highlight text and try again.");
-        }
-        if (metadata.Text != null) Ensure(Normalize(metadata.Text) == Normalize(captured!), "UIA and copied text differ");
-        return captured!;
+        if (captured.Length == 0)
+            throw new SessionError("No selection detected. Highlight text and try again.");
+        if (metadata.Text != null) Ensure(Normalize(metadata.Text) == Normalize(captured), "UIA and copied text differ");
+        return captured;
     }
 
     internal static bool CanRestore(uint expected, uint actual, nint owner, nint ours) =>
@@ -123,7 +132,7 @@ internal sealed class SelectionService(nint hwnd, TargetWindow target, Func<long
         Check(token);
         Ensure(restoredSequence == GetClipboardSequenceNumber(), "clipboard changed during transform");
         var current = await target.InspectAsync(token);
-        Ensure(metadata!.StillMatches(current, captured!), "selection or element changed");
+        Ensure(metadata!.StillMatches(current, captured), "selection or element changed");
         var (snapshot, sequence) = await BackupAsync();
         using var backup = snapshot;
         Ensure(sequence == restoredSequence, "clipboard changed during verification");

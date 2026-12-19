@@ -56,7 +56,7 @@ public partial class App : System.Windows.Application
         tray = new NotifyIcon
         {
             Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
-            Text = $"FixKey • {name} • Alt+Q",
+            Text = $"FixKey • {name} • Alt+Q menu • Ctrl+Alt+F instant",
             ContextMenuStrip = menu,
             Visible = true
         };

@@ -43,6 +43,11 @@ internal sealed class HotkeyService
             throw new SessionError("Windows couldn't start clipboard monitoring.");
         if (!RegisterHotKey(source.Handle, 1, 0x4001, 0x51))
             throw new SessionError("Alt+Q is already in use. Free it and restart FixKey.");
+        if (!RegisterHotKey(source.Handle, 2, 0x4003, 0x46))
+        {
+            UnregisterHotKey(source.Handle, 1);
+            throw new SessionError("Ctrl+Alt+F is already in use. Free it and restart FixKey.");
+        }
     }
 
     private nint Message(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
@@ -55,16 +60,17 @@ internal sealed class HotkeyService
         if (msg == 0x31D) updates++;
         if (msg == 0xFF && InputService.ReadInterruption(lParam, transform?.Armed == true) is string reason)
             Cancel(reason);
-        if (msg == 0x312 && wParam == 1 && !stopping)
+        if (msg == 0x312 && wParam is 1 or 2 && !stopping)
         {
-            Diagnostics.Log("HOTKEY");
+            bool instant = wParam == 2;
+            Diagnostics.Log("HOTKEY", instant ? "instant" : "menu");
             var window = GetForegroundWindow();
-            dispatcher.InvokeAsync(() => Run(window));
+            dispatcher.InvokeAsync(() => Run(window, instant));
         }
         return 0;
     }
 
-    private async void Run(nint window)
+    private async void Run(nint window, bool instant)
     {
         if (pending != null || stopping)
         {
@@ -106,7 +112,9 @@ internal sealed class HotkeyService
                     if (!InputService.Monitor(0)) Diagnostics.Log("WATCH", "raw input unregister failed");
                     if (UnhookWinEvent(focus)) focus = 0;
                 });
-            await coordinator.RunAsync(new SelectionService(source.Handle, target, () => updates, transform), session.Token);
+            var selection = new SelectionService(source.Handle, target, () => updates, transform);
+            var popup = new PopupSession(target, selection.Position.Caret ?? selection.Position.Cursor);
+            await coordinator.RunAsync(selection, session.Token, popup, instant);
         }
         catch (EditCancelled ex) { Diagnostics.Log("CANCEL", ex.Message); }
         catch (OperationCanceledException) { Diagnostics.Log("CANCEL", cancellation ?? "cancelled"); }
@@ -147,6 +155,7 @@ internal sealed class HotkeyService
     private void Close()
     {
         UnregisterHotKey(source.Handle, 1);
+        UnregisterHotKey(source.Handle, 2);
         RemoveClipboardFormatListener(source.Handle);
         source.Dispose();
         dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);

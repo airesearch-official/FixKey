@@ -1,4 +1,19 @@
-# Milestone 1 compatibility log
+# FixKey compatibility log
+
+## M3.1 live verification passed
+
+The tester reported 100% success across Google Translate, Gemini web input and Windows 11 Notepad. The non-activating menu preserved selection in all three. Keyboard and mouse action selection, Instant Fix, Escape and outside-click dismissal all passed.
+
+### Regression checklist
+
+Repeat in Notepad and Chrome with disposable text and a clipboard marker.
+
+- Press Alt+Q, choose 1 and verify one replacement, Ctrl+Z and the clipboard marker.
+- Use the arrows and Enter for actions 2–4. Try mouse hover and click. Expand 5 and try both temporary presets.
+- Dismiss with Escape and a click outside. Expect no provider call or paste.
+- Press Ctrl+Alt+F and verify grammar repair skips the menu. Check that the animated pill leaves focus in the editor.
+- During a slow response, move the pointer without clicking. Try Escape, switching apps and changing fields in separate runs. The pill should disappear on cancellation or failure.
+- Check both popups at the taskbar, screen corners and on monitors with different scale settings. Record any unexpected focus changes and the last debug step.
 
 ## M2 live Vertex AI verification
 

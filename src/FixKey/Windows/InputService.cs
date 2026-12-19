@@ -6,7 +6,7 @@ namespace FixKey.Windows;
 
 internal static class InputService
 {
-    private static readonly int[] Chord = [0x10, 0x11, 0x12, 0x51, 0x5B, 0x5C];
+    private static readonly int[] Chord = [0x10, 0x11, 0x12, 0x51, 0x46, 0x5B, 0x5C];
     internal static bool Held(Func<int, bool> down) => Chord.Any(down);
     private static bool Down(int key) => GetAsyncKeyState(key) < 0;
 

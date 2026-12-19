@@ -2,6 +2,14 @@ using System.Diagnostics;
 
 namespace FixKey.Core;
 
+internal sealed record ActionChoice(RewriteAction Action, string? Instruction = null);
+
+internal interface IRewriteUi
+{
+    Task<ActionChoice?> ChooseAsync(CancellationToken token);
+    IDisposable ShowStatus(ActionChoice choice);
+}
+
 internal interface ISelectionService
 {
     TransformWatch Watch { get; }
@@ -37,7 +45,8 @@ internal sealed class RewriteCoordinator(IAiProvider provider)
 {
     private int busy;
 
-    public async Task RunAsync(ISelectionService selection, CancellationToken token)
+    public async Task RunAsync(ISelectionService selection, CancellationToken token,
+        IRewriteUi? ui = null, bool instant = true)
     {
         if (Interlocked.Exchange(ref busy, 1) != 0)
         {
@@ -54,12 +63,21 @@ internal sealed class RewriteCoordinator(IAiProvider provider)
                 Diagnostics.Log("CANCEL", "empty selection");
                 return;
             }
+            var choice = instant ? new ActionChoice(RewriteAction.Grammar) :
+                await (ui ?? throw new InvalidOperationException()).ChooseAsync(token);
+            token.ThrowIfCancellationRequested();
+            if (choice == null)
+            {
+                Diagnostics.Log("CANCEL", "menu dismissed");
+                return;
+            }
+            using var status = ui?.ShowStatus(choice);
             using var watch = selection.Watch;
             watch.Arm();
             token.ThrowIfCancellationRequested();
             long start = Stopwatch.GetTimestamp();
             string result;
-            try { result = await provider.RewriteAsync(original, token); }
+            try { result = await provider.RewriteAsync(original, token, choice.Action, choice.Instruction); }
             finally { Diagnostics.Log("TRANSFORM", $"ms={Stopwatch.GetElapsedTime(start).TotalMilliseconds:F0}"); }
             token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(result) || result.Contains('\0') || result == original)

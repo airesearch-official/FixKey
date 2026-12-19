@@ -1,8 +1,8 @@
-# Milestone 2 provider testing
+# Provider testing with the tray app
 
 Use PowerShell from the FixKey repository root. Exit any running FixKey tray instance before changing providers. Environment variables apply at startup. An unset or blank `FIXKEY_PROVIDER` selects the offline mock, as does `mock`.
 
-**Privacy and cost** — A connection probe sends “Fix teh spelling.” through the selected model once. Live Alt+Q sends your selected text to that provider. Both can incur charges. Use disposable text first. Keep credentials outside the repository. Use a dedicated PowerShell session, avoid persistent environment settings, and close the session after testing. Environment variables are visible to child processes. M2 does not save keys to disk.
+**Privacy and cost** — A connection probe sends “Fix teh spelling.” through the selected model once. Choosing a menu action or pressing Ctrl+Alt+F sends the selected text to that provider. Dismissing the menu sends nothing. Both can incur charges. Use disposable text first. Keep credentials outside the repository. Use a dedicated PowerShell session, avoid persistent environment settings, and close the session after testing. Environment variables are visible to child processes. M2 does not save keys to disk.
 
 ## Choose one provider
 
@@ -12,6 +12,7 @@ Use a Google Cloud project with Vertex access and a model available to the proje
 
 ```powershell
 $env:FIXKEY_PROVIDER = 'vertex'
+Remove-Item Env:FIXKEY_VERTEX_PROJECT -ErrorAction SilentlyContinue
 $env:FIXKEY_VERTEX_LOCATION = 'global'
 $env:FIXKEY_VERTEX_CREDENTIALS = (Resolve-Path -LiteralPath (Read-Host 'Full service account JSON path without quotes')).Path
 $env:FIXKEY_MODEL = 'gemini-3.5-flash-lite'
@@ -55,6 +56,8 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-Check the provider name in the startup trace. The connection command exits with 0 on success and 1 on failure. It never opens the tray or reads the clipboard. When the tray is running, select a test sentence and press Alt+Q once. The default action fixes grammar and spelling. Check the result, Ctrl+Z and clipboard restoration. The remaining actions are available through the provider interface until M3 adds the menu.
+Check the provider name in the startup trace. The connection command exits with 0 on success and 1 on failure. It never opens the tray or reads the clipboard. When the tray is running, select a test sentence and press Alt+Q. Use 1–4 to choose an edit, or 5 to expand the temporary presets. Choose 6 for natural English or 7 for concise bullet points. Arrow keys and Enter also work. Escape and outside clicks cancel. Ctrl+Alt+F runs grammar repair directly. Check the result, Ctrl+Z and clipboard restoration.
+
+In offline mock mode, all actions run the deterministic typo replacements. Use a configured live provider to judge tone, translation and summaries.
 
 Exit through the tray and close the dedicated terminal. To explicitly clear a key in the current process, use `Remove-Item Env:FIXKEY_API_KEY -ErrorAction SilentlyContinue`.

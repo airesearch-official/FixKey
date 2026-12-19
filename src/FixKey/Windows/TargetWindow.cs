@@ -12,10 +12,10 @@ internal sealed record TargetWindow(nint Window, uint Thread, uint Process, nint
     {
         GetCursorPos(out var cursor);
         GuiInfo info = new() { Size = 72 };
-        if (GetGUIThreadInfo(Thread, ref info) && info.Caret != 0)
+        if (GetGUIThreadInfo(Thread, ref info) && info.Caret != 0 && info.Bottom > info.Top)
         {
             var caret = new Point(info.Left, info.Bottom);
-            if (ClientToScreen(info.Caret, ref caret)) return (cursor, caret);
+            if (ClientToScreen(info.Caret, ref caret) && MonitorFromPoint(caret, 0) != 0) return (cursor, caret);
         }
         return (cursor, null);
     }
@@ -70,14 +70,23 @@ internal sealed record TargetWindow(nint Window, uint Thread, uint Process, nint
 
     internal sealed record Metadata((int, int)? Range, string? Element, string? Text)
     {
-        public bool Known => Range != null || Text != null;
-
-        // Treat missing UIA evidence as unknown. Native edit offsets must remain stable.
-        public bool StillMatches(Metadata next, string original) =>
-            (Range == null || Range == next.Range) &&
-            (Element == null || next.Element == null || Element == next.Element) &&
-            (Text == null || next.Text == null || Text.ReplaceLineEndings() == next.Text.ReplaceLineEndings()) &&
-            (next.Text == null || next.Text.ReplaceLineEndings() == original.ReplaceLineEndings());
+        // HWND, thread, process and native keyboard focus are checked independently.
+        public bool StillMatches(Metadata next, string original)
+        {
+            if (Range != null && Range != next.Range) return false;
+            if (next.Text != null)
+            {
+                if (string.IsNullOrWhiteSpace(next.Text)) return false;
+                string current = next.Text.ReplaceLineEndings("\n");
+                string copied = original.ReplaceLineEndings("\n");
+                // Chromium can replace the accessibility node when TextPattern first appears.
+                // Length evidence is permitted only for a clipboard-only initial capture.
+                if (Range == null && Text == null)
+                    return current == copied || next.Text.Length == original.Length;
+                if (current != copied || (Text != null && current != Text.ReplaceLineEndings("\n"))) return false;
+            }
+            return Element == null || next.Element == null || Element == next.Element;
+        }
     }
 
     // A slow accessibility provider must not block the clipboard thread.

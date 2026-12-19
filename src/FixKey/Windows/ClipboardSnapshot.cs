@@ -11,7 +11,6 @@ internal sealed class ClipboardSnapshot : IDisposable
     private readonly List<(uint Format, nint Data)> entries = [];
     private static readonly uint Html = RegisterClipboardFormat("HTML Format");
     private static readonly uint Rtf = RegisterClipboardFormat("Rich Text Format");
-    internal string? OriginalText { get; private set; }
 
     internal static void CheckBudget(ulong used, ulong next)
     {
@@ -49,7 +48,6 @@ internal sealed class ClipboardSnapshot : IDisposable
                 }
                 backup.entries.Add((format, clone));
                 used += size;
-                if (format == 13) backup.OriginalText = ReadText(clone);
             }
             if (Marshal.GetLastPInvokeError() != 0)
                 throw new SessionError("Couldn't enumerate the clipboard.");

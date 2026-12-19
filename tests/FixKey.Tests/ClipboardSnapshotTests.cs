@@ -37,15 +37,31 @@ public class ClipboardSnapshotTests
     }
 
     [TestMethod]
-    public void GuardFallback()
+    public void SameTextCopyRequiresFreshNotificationSequenceAndOwner()
     {
-        Assert.IsFalse(SelectionService.Accept(null, "old", false));
-        Assert.IsFalse(SelectionService.Accept(" ", "old", true));
-        Assert.IsFalse(SelectionService.Accept("old", "old", false));
-        Assert.IsTrue(SelectionService.Accept("new", "old", false));
-        Assert.IsTrue(SelectionService.Accept("old", "old", true));
+        const string alreadyOnClipboard = "teh same sentence";
+        Assert.IsTrue(SelectionService.Accept(alreadyOnClipboard, 713, 720, true, true));
+        Assert.IsFalse(SelectionService.Accept(alreadyOnClipboard, 713, 713, true, true));
+        Assert.IsFalse(SelectionService.Accept(alreadyOnClipboard, 713, 720, false, true));
+        Assert.IsFalse(SelectionService.Accept(alreadyOnClipboard, 713, 720, true, false));
+        Assert.IsFalse(SelectionService.Accept(null, 713, 720, true, true));
+        Assert.IsFalse(SelectionService.Accept(" ", 713, 720, true, true));
         Assert.Throws<SessionError>(() => TargetWindow.Validate(true, false));
         Assert.Throws<SessionError>(() => TargetWindow.Validate(false, true));
+    }
+
+    [TestMethod]
+    public void ChromiumCanResolveSelectionAfterClipboardCapture()
+    {
+        var cold = new TargetWindow.Metadata(null, "web-area", null);
+        var resolved = new TargetWindow.Metadata(null, "text-node", "hello world!");
+        Assert.IsTrue(cold.StillMatches(resolved, "hello world!"));
+        Assert.IsTrue(cold.StillMatches(resolved, "hello\u00a0world!"));
+        Assert.IsTrue(cold.StillMatches(resolved with { Text = "one\ntwo" }, "one\r\ntwo"));
+        Assert.IsFalse(cold.StillMatches(resolved, "a shorter"));
+        Assert.IsFalse(cold.StillMatches(resolved with { Text = "" }, "hello world!"));
+        Assert.IsFalse(cold.StillMatches(resolved with { Text = null }, "hello world!"));
+        Assert.IsFalse(resolved.StillMatches(resolved with { Text = "hello w0rld!" }, "hello world!"));
     }
 
     [TestMethod]
