@@ -38,7 +38,8 @@ public class RewriteCoordinatorTests
     private sealed class Delayed : IAiProvider
     {
         internal readonly TaskCompletionSource<string> Completion = new();
-        public Task<string> RewriteAsync(string text, CancellationToken token) => Completion.Task;
+        public Task<string> RewriteAsync(string text, CancellationToken token,
+            RewriteAction action = RewriteAction.Grammar, string? instruction = null) => Completion.Task;
     }
 
     [TestMethod]

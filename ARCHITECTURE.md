@@ -52,6 +52,8 @@ FixKey/
       PopupPlacement.cs
       StartupService.cs
     Providers/
+      ProviderFactory.cs
+      HttpProvider.cs
       MockProvider.cs
       PromptBuilder.cs
       ResponseValidator.cs
@@ -156,7 +158,9 @@ IAiProvider exposes asynchronous RewriteAsync and TestConnectionAsync with cance
 
 Test Connection sends a tiny fixed synthetic request through the selected model and reports the result without touching the clipboard. Explain possible billing. Map authentication, permissions, unknown model, quota, offline, timeout and invalid responses to actionable messages. Avoid automatic billable retries.
 
-Keep system instructions separate from untrusted selected text. Treat embedded commands as content. Grammar mode decodes heavy typos and phonetic English conservatively. Other modes improve clarity, professional tone, concision or apply a saved instruction. Preserve meaning, names, numbers, URLs, code, whitespace structure and line breaks. Return only replacement text without commentary or added quotes. Protect code and URLs with verified placeholders, preserve newline style and reject missing or duplicated markers, truncation, refusals and invalid output. Prompts cannot guarantee semantic accuracy.
+Send the selection unchanged in the user message. Keep editing instructions in the system message and treat embedded commands as content. Grammar mode decodes heavy typos and phonetic English conservatively. Other modes improve clarity, professional tone, concision or apply a saved instruction. Ask the model to preserve names, numbers, URLs, @mentions, code and line-break structure directly. Do not substitute placeholder tokens. Reject incomplete finish reasons, refusals, obvious commentary and empty output. Remove added outer fences or quotes only when absent from the input. Restore the original whitespace boundaries and use the first original newline style. These checks cannot guarantee semantic accuracy or exact preservation of every protected span.
+
+M2 uses [temporary environment configuration](docs/Providers.md). The default is offline. Alt+Q uses grammar mode and the connection command uses a fixed sample. Both use the same request and validation path. A cancellation token covers token acquisition and the HTTP request. The default deadline is 30 seconds and responses are limited to 4 MiB. Google Auth retains a scoped credential for token refresh. Explicit service account files are validated and parsed from the same open file handle.
 
 ## Settings, privacy and distribution
 

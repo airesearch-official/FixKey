@@ -1,5 +1,9 @@
 # Milestone 1 compatibility log
 
+## M2 live Vertex AI verification
+
+The tester reported a successful first connection and live Alt+Q correction of heavy typos using `gemini-3.5-flash-lite` in `global`. Ctrl+Z and clipboard restoration both worked. This test preceded automatic project detection and the M3 menu.
+
 Windows 11 Pro x64 build 26300, .NET Desktop Runtime 10.0.16. Automated tests cover the coordinator, mock, selection checks, native layouts, independent Unicode handle duplication, size limits and clipboard ownership policy. A process smoke test confirmed startup, duplicate instance exit and orderly shutdown. These checks do not send input to other apps or modify the live clipboard.
 
 ## M1.1 retest

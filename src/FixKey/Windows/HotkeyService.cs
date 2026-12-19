@@ -110,6 +110,11 @@ internal sealed class HotkeyService
         }
         catch (EditCancelled ex) { Diagnostics.Log("CANCEL", ex.Message); }
         catch (OperationCanceledException) { Diagnostics.Log("CANCEL", cancellation ?? "cancelled"); }
+        catch (AiException ex)
+        {
+            Diagnostics.Log("CANCEL", $"provider error={ex.Kind}");
+            notify(ex.Message);
+        }
         catch (SessionError ex)
         {
             Diagnostics.Log("CANCEL", ex.Message);

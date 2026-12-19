@@ -1,0 +1,10 @@
+{
+  "candidates": [{
+    "finishReason": "STOP",
+    "content": { "role": "model", "parts": [
+      { "thought": true, "text": "private reasoning fixture" },
+      { "text": "Fix the " },
+      { "text": "spelling." }
+    ]}
+  }]
+}

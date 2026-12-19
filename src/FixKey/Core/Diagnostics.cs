@@ -15,7 +15,6 @@ internal static class Diagnostics
         // WinExe has no console by default. Retain inherited test/pipe handles.
         if (Console.OpenStandardOutput() == Stream.Null) AttachConsole(uint.MaxValue);
         output = new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true };
-        Log("START", "mock mode");
     }
 
     // Callers supply fixed labels, timings, lengths and native identifiers only.

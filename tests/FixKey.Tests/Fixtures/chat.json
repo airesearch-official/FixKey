@@ -1,0 +1,6 @@
+{
+  "choices": [{
+    "finish_reason": "stop",
+    "message": { "role": "assistant", "content": "Fix the spelling.", "refusal": null }
+  }]
+}

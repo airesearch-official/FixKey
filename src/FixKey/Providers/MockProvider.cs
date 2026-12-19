@@ -8,7 +8,8 @@ internal sealed partial class MockProvider(int delayMs = 100, bool fail = false)
     [GeneratedRegex(@"\b(teh|recieve|grammer)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Typos();
 
-    public async Task<string> RewriteAsync(string text, CancellationToken token)
+    public async Task<string> RewriteAsync(string text, CancellationToken token,
+        RewriteAction action = RewriteAction.Grammar, string? instruction = null)
     {
         await Task.Delay(delayMs, token);
         if (fail) throw new SessionError("Simulated failure. Your selection was left alone.");

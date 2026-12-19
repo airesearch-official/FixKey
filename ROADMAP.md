@@ -27,12 +27,14 @@ M1.1 passed first-press and three-second delay checks in Windows 11 Notepad and 
 
 ## Milestone 2 — Add AI providers and strict prompts
 
+Implemented with [temporary environment configuration](docs/Providers.md). Fixture tests cover all three adapters. The local HTTP probe verified keyless requests and redirect rejection. The tester verified live Vertex AI on global with gemini-3.5-flash-lite, including undo and clipboard restoration.
+
 **Build** IAiProvider, shared Gemini transport, AI Studio, Vertex with Google Auth and ADC, and OpenAI-compatible chat completions. Add the five action instructions, response validation, connection probe, cancellation and error mapping. Keep the mock available for tests.
 
 **Test**
 
 - Use a fake HTTP handler and synthetic fixtures to check URL construction, authentication boundaries, request roles, global vs regional Vertex host routing, token refresh handling and response parsing. Exercise 401, 403, 404, 429, 5xx, offline, timeout, refusal, malformed JSON and truncated output.
-- Check heavy typos, phonetic English, embedded instructions, code, URLs, mixed line endings and unwanted wrappers. Reject broken protected spans. Review meaning and tone manually on a small fixed sample.
+- Check heavy typos, phonetic English, embedded instructions, code, URLs, line endings and unwanted wrappers. Verify the prompt transmits the original text unchanged. Review meaning, preserved spans and tone manually on a small fixed sample.
 - Run opt-in probes with synthetic text for each configured provider, including keyless loopback. Record live coverage separately from fixture coverage. Keep credentials outside the repository.
 
 **Exit gate** — All three adapters pass fixture tests. Every failed or cancelled rewrite leaves the selection untouched. No credentials or selected text appear in diagnostics.

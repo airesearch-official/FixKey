@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Diagnostics;
 using System.Windows.Threading;
 using FixKey.Core;
 using FixKey.Providers;
@@ -13,23 +14,49 @@ public partial class App : System.Windows.Application
     private HotkeyService? engine;
     private bool stopping;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if (e.Args.Contains("--debug")) Diagnostics.Enable();
+        bool probe = e.Args.Contains("--test-connection");
+        if (probe || e.Args.Contains("--debug")) Diagnostics.Enable();
+        IAiProvider provider;
+        string name;
+        var clock = Stopwatch.StartNew();
+        try
+        {
+            (name, provider) = ProviderFactory.Create(e.Args, Environment.GetEnvironmentVariable);
+            Diagnostics.Log("START", name);
+            if (probe)
+            {
+                await provider.TestConnectionAsync(CancellationToken.None);
+                Diagnostics.Log("CONNECTION", $"OK provider={name} ms={clock.ElapsedMilliseconds}");
+                Shutdown(0);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            string message = ex switch
+            {
+                AiException ai => $"{ai.Kind} - {ai.Message}",
+                SessionError mock => mock.Message,
+                _ => "Could not initialize or contact the provider."
+            };
+            Diagnostics.Log(probe ? "CONNECTION" : "START", $"FAILED ms={clock.ElapsedMilliseconds} {message}");
+            if (!probe) System.Windows.MessageBox.Show(message, "FixKey", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
         instance = new Mutex(false, @"Local\FixKey." + System.Security.Principal.WindowsIdentity.GetCurrent().User, out var first);
         if (!first) { Diagnostics.Log("CANCEL", "already running"); Shutdown(); return; }
-        var delayArg = e.Args.FirstOrDefault(a => a.StartsWith("--delay-ms="));
-        int delay = int.TryParse(delayArg?[11..], out int ms) ? Math.Clamp(ms, 0, 60000) : 100;
-        var mock = new MockProvider(delay, e.Args.Contains("--fail"));
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Test Mock Mode").Enabled = false;
+        menu.Items.Add(name).Enabled = false;
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Stop());
         tray = new NotifyIcon
         {
             Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
-            Text = "FixKey • Test Mock Mode • Alt+Q",
+            Text = $"FixKey • {name} • Alt+Q",
             ContextMenuStrip = menu,
             Visible = true
         };
@@ -37,7 +64,7 @@ public partial class App : System.Windows.Application
         {
             try
             {
-                var service = new HotkeyService(new RewriteCoordinator(mock), Notify);
+                var service = new HotkeyService(new RewriteCoordinator(provider), Notify);
                 Dispatcher.InvokeAsync(() => { engine = service; if (stopping) service.Stop(); });
                 Dispatcher.Run();
             }

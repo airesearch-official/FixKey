@@ -2,11 +2,6 @@ using System.Diagnostics;
 
 namespace FixKey.Core;
 
-internal interface IAiProvider
-{
-    Task<string> RewriteAsync(string text, CancellationToken token);
-}
-
 internal interface ISelectionService
 {
     TransformWatch Watch { get; }
