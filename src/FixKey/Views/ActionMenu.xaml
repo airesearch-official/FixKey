@@ -4,38 +4,39 @@
     Title="FixKey actions" Width="338" Height="300" WindowStyle="None" ResizeMode="NoResize"
     ShowActivated="False" Focusable="False" ShowInTaskbar="False" Topmost="True"
     AllowsTransparency="True" Background="Transparent"
-    FontFamily="Segoe UI Variable Text, Segoe UI" Foreground="#F5F6FA" UseLayoutRounding="True">
+    FontFamily="Segoe UI Variable Text, Segoe UI" Foreground="{DynamicResource Ink}" UseLayoutRounding="True">
     <Viewbox StretchDirection="DownOnly">
-        <Border Width="314" Margin="12" Background="#202126" CornerRadius="15"
-                BorderBrush="#484A52" BorderThickness="1" Padding="8,0,8,10">
+        <Border Width="314" Margin="12" Background="{DynamicResource Surface}" CornerRadius="15"
+                BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="8,0,8,10">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="13" Opacity=".32" ShadowDepth="3"/>
             </Border.Effect>
             <StackPanel>
                 <Grid Height="56" Margin="10,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="23" Height="23" CornerRadius="8" Background="#7BE2DA">
-                            <Path Data="M 5,12 L 10,16 18,7" Stroke="#133739" StrokeThickness="2.4"
+                        <Border Width="23" Height="23" CornerRadius="8" Background="{DynamicResource Accent}">
+                            <Path Data="M 5,12 L 10,16 18,7" Stroke="{DynamicResource OnAccent}" StrokeThickness="2.4"
                                   StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                         </Border>
                         <TextBlock Text="FixKey" Margin="9,0,0,1" FontSize="16" FontWeight="SemiBold"/>
                     </StackPanel>
                     <Button HorizontalAlignment="Right" VerticalAlignment="Center" Focusable="False"
-                            Click="Dismiss" ToolTip="Close menu" Foreground="#BFC1CA" FontSize="11">
+                            Click="Dismiss" ToolTip="Close menu" Foreground="{DynamicResource Muted}" FontSize="11">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border x:Name="Cap" BorderBrush="#484A52" BorderThickness="1" CornerRadius="5"
-                                        Padding="7,2" Background="#2B2C32"><TextBlock Text="Esc"/></Border>
+                                <Border x:Name="Cap" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="5"
+                                        Padding="7,2" Background="{DynamicResource Field}"><TextBlock Text="Esc"/></Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Cap" Property="Background" Value="#474951"/>
+                                        <Setter TargetName="Cap" Property="Background" Value="{DynamicResource Subtle}"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Button.Template>
                     </Button>
                 </Grid>
-                <ItemsControl ItemsSource="{Binding Items}">
+                <ScrollViewer x:Name="MenuScroll" MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <ItemsControl x:Name="MenuRows" ItemsSource="{Binding Items}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Button Height="42" Focusable="False" Click="Pick" MouseMove="Hover"
@@ -45,14 +46,14 @@
                                         <Border x:Name="Row" Background="Transparent" CornerRadius="8" Margin="0,1">
                                             <Grid Margin="10,0">
                                                 <Border x:Name="Keycap" Width="23" Height="23" HorizontalAlignment="Left"
-                                                        Background="#34363E" CornerRadius="6">
-                                                    <TextBlock x:Name="Num" Text="{Binding Number}" Foreground="#D5D6DF"
+                                                        Background="{DynamicResource Subtle}" CornerRadius="6">
+                                                    <TextBlock x:Name="Num" Text="{Binding Number}" Foreground="{DynamicResource Muted}"
                                                                FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
-                                                <TextBlock Text="{Binding Label}" Foreground="#F5F6FA" FontSize="14"
+                                                <TextBlock x:Name="Caption" TextTrimming="CharacterEllipsis" Text="{Binding Label}" Foreground="{DynamicResource Ink}" FontSize="14"
                                                            VerticalAlignment="Center" Margin="35,0,0,1"/>
                                                 <Path x:Name="Chevron" Data="M 0,0 L 4,4 0,8" Visibility="Collapsed"
-                                                      HorizontalAlignment="Right" VerticalAlignment="Center" Stroke="#CFD0D7"
+                                                      HorizontalAlignment="Right" VerticalAlignment="Center" Stroke="{DynamicResource Muted}"
                                                       StrokeThickness="1.5" RenderTransformOrigin=".5,.5"/>
                                             </Grid>
                                         </Border>
@@ -66,9 +67,10 @@
                                                 </Setter>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Selected}" Value="True">
-                                                <Setter TargetName="Row" Property="Background" Value="#244345"/>
-                                                <Setter TargetName="Keycap" Property="Background" Value="#7BE2DA"/>
-                                                <Setter TargetName="Num" Property="Foreground" Value="#123436"/>
+                                                <Setter TargetName="Caption" Property="Foreground" Value="{DynamicResource OnSelection}"/>
+                                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Selection}"/>
+                                                <Setter TargetName="Keycap" Property="Background" Value="{DynamicResource Accent}"/>
+                                                <Setter TargetName="Num" Property="Foreground" Value="{DynamicResource OnAccent}"/>
                                             </DataTrigger>
                                             <Trigger Property="IsPressed" Value="True">
                                                 <Setter TargetName="Row" Property="Opacity" Value=".7"/>
@@ -80,6 +82,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                </ScrollViewer>
             </StackPanel>
         </Border>
     </Viewbox>

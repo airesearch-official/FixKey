@@ -12,7 +12,7 @@ See the architecture for NuGet pins and framework-provided DPAPI.
 
 ## Milestone 1 — Prove safe in-place replacement offline
 
-M1.1 passed first-press and three-second delay checks in Windows 11 Notepad and Chrome. See the [manual compatibility log](docs/Compatibility.md) for remaining coverage. Run `dotnet run --project src/FixKey -- --debug --delay-ms=3000` in mock mode to repeat the delayed check. Exit through the tray before changing flags.
+M1.1 passed first-press and three-second delay checks in Windows 11 Notepad and Chrome. See the [manual compatibility log](docs/Compatibility.md) for remaining coverage. Run `dotnet run --project src/FixKey -- --debug --delay-ms=3000` with the additional `--mock` flag to repeat the delayed check. Exit through the tray before changing flags.
 
 **Build** the solution, test harness, single-instance tray shell, Exit command, Alt+Q registration, selection capture, focus checks, clipboard backup and guarded paste. Use a deterministic local mock that changes a known typo and can simulate delay or failure. Alt+Q runs the mock directly until M3. Reject confirmed empty selections and passwords. Fall back to a fresh non-empty copy with a new clipboard sequence number when UIA or EM_GETSEL metadata is unavailable. Never copy a second time before paste. No network or credentials.
 
@@ -27,7 +27,7 @@ M1.1 passed first-press and three-second delay checks in Windows 11 Notepad and 
 
 ## Milestone 2 — Add AI providers and strict prompts
 
-Implemented with [temporary environment configuration](docs/Providers.md). Fixture tests cover all three adapters. The local HTTP probe verified keyless requests and redirect rejection. The tester verified live Vertex AI on global with gemini-3.5-flash-lite, including undo and clipboard restoration.
+Implemented with [optional environment configuration](docs/Providers.md). Fixture tests cover all three adapters. The local HTTP probe verified keyless requests and redirect rejection. The tester verified live Vertex AI on global with gemini-3.5-flash-lite, including undo and clipboard restoration.
 
 **Build** IAiProvider, shared Gemini transport, AI Studio, Vertex with Google Auth and ADC, and OpenAI-compatible chat completions. Add the five action instructions, response validation, connection probe, cancellation and error mapping. Keep the mock available for tests.
 
@@ -43,13 +43,15 @@ Implemented with [temporary environment configuration](docs/Providers.md). Fixtu
 
 M3.1 passed live checks in Google Translate, Gemini web input and Notepad. See [the compatibility log](docs/Compatibility.md).
 
-**Build** the cursor or caret anchored menu, five numbered actions, custom preset picker, non-activating “Fixing...” pill and Ctrl+Alt+F grammar shortcut. Use two temporary in-memory presets until M4. Keep both paths on the same coordinator.
+**Build** the cursor or caret anchored menu, five numbered actions, custom preset picker, non-activating “Fixing...” pill and Ctrl+Alt+F grammar shortcut. M4 replaces the initial two presets with the saved list. Keep both paths on the same coordinator.
 
 **Test** — Exercise keys 1–5, arrows, Enter, Escape, mouse, outside click and shortcut repeats. Confirm Instant Fix never opens the menu. Try monitor corners, negative coordinates, different taskbar edges and mixed 100%, 150% and 200% scaling. Switch apps during a slow response and verify cancellation.
 
 **Exit gate** — Both paths pass M1's replacement and undo checks. No off-screen menu, focus theft, lingering pill or paste after dismissal.
 
 ## Milestone 4 — Make setup accessible and secure
+
+M4 passed [manual verification](docs/Compatibility.md). See [the setup guide](docs/Providers.md) for first launch and developer overrides.
 
 **Build** tray Settings with Providers, Shortcuts, Actions/Prompts and General tabs. Include editable models and presets, Vertex file picker and ADC, endpoint validation, Test Connection, shortcut conflict recovery, custom prompt editing, opt-in startup and System/Dark/Light themes. Add DPAPI persistence and actionable error notifications.
 

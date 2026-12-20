@@ -29,7 +29,7 @@ internal abstract class HttpProvider : IAiProvider
         Endpoint = endpoint;
         Model = model;
         client = http ?? Shared;
-        timeout = limit ?? TimeSpan.FromSeconds(30);
+        timeout = limit ?? TimeSpan.FromSeconds(20);
         if (timeout <= TimeSpan.Zero || timeout.TotalSeconds > 600) throw new AiException(AiError.Configuration);
     }
 

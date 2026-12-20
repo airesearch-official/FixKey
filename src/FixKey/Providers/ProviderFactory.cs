@@ -1,40 +1,59 @@
 using FixKey.Core;
+using FixKey.Settings;
 
 namespace FixKey.Providers;
 
+internal sealed record RuntimeProvider(string Name, IAiProvider? Provider, string? Model = null)
+{
+    internal static RuntimeProvider Missing => new("Not configured", null);
+    internal string Summary => string.IsNullOrEmpty(Model) ? Name : $"{Name} • {Model}";
+}
+
 internal static class ProviderFactory
 {
-    internal static (string Name, IAiProvider Provider) Create(string[] args, Func<string, string?> read)
+    internal static RuntimeProvider Create(string[] args, Func<string, string?> read, AppSettings? saved = null)
     {
+        var s = saved ?? new AppSettings();
         string? Setting(string name) => read("FIXKEY_" + name)?.Trim() is { Length: > 0 } value ? value : null;
-        string? provider = Setting("PROVIDER")?.ToLowerInvariant();
-        if (provider is null or "mock")
+        string provider = Setting("PROVIDER")?.ToLowerInvariant() ?? s.Provider;
+        if (args.Contains("--mock") || provider == "mock")
         {
             var arg = args.FirstOrDefault(a => a.StartsWith("--delay-ms="));
             int delay = int.TryParse(arg?[11..], out int ms) ? Math.Clamp(ms, 0, 60000) : 100;
-            return ("Test Mock Mode", new MockProvider(delay, args.Contains("--fail")));
+            return new("Test Mock Mode", new MockProvider(delay, args.Contains("--fail")));
         }
+        if (provider == "") return RuntimeProvider.Missing;
 
-        var timeout = TimeSpan.FromSeconds(30);
-        if (Setting("TIMEOUT_SECONDS") is string raw)
-        {
-            if (!int.TryParse(raw, out int seconds) || seconds is < 1 or > 600)
-                throw new AiException(AiError.Configuration);
-            timeout = TimeSpan.FromSeconds(seconds);
-        }
+        int seconds = s.Timeout;
+        if (Setting("TIMEOUT_SECONDS") is string raw &&
+            (!int.TryParse(raw, out seconds) || seconds is < 5 or > 60))
+            throw new SessionError("Set a request timeout from 5 to 60 seconds.");
+        var timeout = TimeSpan.FromSeconds(seconds);
         string? model = Setting("MODEL");
         bool fast = Setting("THINKING_BUDGET") == "0";
-        return provider switch
+        switch (provider)
         {
-            "aistudio" => ("Google AI Studio", new AiStudioProvider(model ?? GeminiClient.Presets[0],
-                Setting("API_KEY") ?? throw new AiException(AiError.Credentials), timeout: timeout, fast: fast)),
-            "vertex" => ("Vertex AI", new VertexProvider(Setting("VERTEX_PROJECT"),
-                Setting("VERTEX_LOCATION") ?? "global", model ?? GeminiClient.Presets[0], Setting("VERTEX_CREDENTIALS"),
-                timeout: timeout, fast: fast)),
-            "openai" => ("OpenAI-compatible", new OpenAiCompatibleProvider(Setting("BASE_URL") ??
-                OpenAiCompatibleProvider.Presets["OpenAI"], model ?? throw new AiException(AiError.Configuration),
-                Setting("API_KEY"), timeout: timeout)),
-            _ => throw new AiException(AiError.Configuration)
-        };
+            case "aistudio":
+                model ??= s.StudioModel;
+                string studioKey = Setting("API_KEY") ?? s.StudioKey;
+                if (string.IsNullOrWhiteSpace(studioKey)) throw new SessionError("Enter your Google AI Studio API key.");
+                return new("Google AI Studio", new AiStudioProvider(model, studioKey, timeout: timeout, fast: fast), model);
+            case "vertex":
+                model ??= s.VertexModel;
+                string? path = Setting("VERTEX_CREDENTIALS") ?? (s.Adc ? null : s.CredentialsPath);
+                string? project = Setting("VERTEX_PROJECT") ?? (path == s.CredentialsPath || path == null ? s.Project : null);
+                return new("Vertex AI", new VertexProvider(project, Setting("VERTEX_LOCATION") ?? s.Location,
+                    model, path, timeout: timeout, fast: fast), model);
+            case "openai":
+                model ??= s.ChatModel;
+                string url = Setting("BASE_URL") ?? s.BaseUrl;
+                // Credentials are bound to their saved endpoint, even for session overrides.
+                string? key = Setting("API_KEY") ?? (SameEndpoint(url, s.BaseUrl) ? s.ChatKey : null);
+                return new("OpenAI-compatible", new OpenAiCompatibleProvider(url, model, key, timeout: timeout), model);
+            default: throw new AiException(AiError.Configuration);
+        }
     }
+
+    internal static bool SameEndpoint(string left, string right) =>
+        left.Trim().TrimEnd('/') == right.Trim().TrimEnd('/');
 }

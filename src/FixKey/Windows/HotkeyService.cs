@@ -1,6 +1,9 @@
 using System.Windows.Interop;
 using System.Windows.Threading;
 using FixKey.Core;
+using FixKey.Settings;
+using Shortcut = FixKey.Settings.Shortcut;
+using FixKey.Providers;
 using static FixKey.Windows.NativeMethods;
 
 namespace FixKey.Windows;
@@ -8,7 +11,10 @@ namespace FixKey.Windows;
 internal sealed class HotkeyService
 {
     private readonly HwndSource source;
-    private readonly RewriteCoordinator coordinator;
+    private RewriteCoordinator? coordinator;
+    private readonly ShortcutBindings bindings;
+    private AppSettings settings;
+    private readonly Action<Shortcut?> configure;
     private readonly Action<string> notify;
     private readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     private CancellationTokenSource? pending;
@@ -33,22 +39,29 @@ internal sealed class HotkeyService
         pending.Cancel();
     }
 
-    internal HotkeyService(RewriteCoordinator coordinator, Action<string> notify)
+    internal HotkeyService(RuntimeProvider runtime, AppSettings settings, Action<string> notify, Action<Shortcut?> configure)
     {
-        this.coordinator = coordinator;
+        this.configure = configure;
+        this.settings = settings;
+        coordinator = runtime.Provider == null ? null : new(runtime.Provider);
         this.notify = notify;
         source = new HwndSource(new HwndSourceParameters("FixKey") { WindowStyle = 0 });
         source.AddHook(Message);
         if (!AddClipboardFormatListener(source.Handle))
             throw new SessionError("Windows couldn't start clipboard monitoring.");
-        if (!RegisterHotKey(source.Handle, 1, 0x4001, 0x51))
-            throw new SessionError("Alt+Q is already in use. Free it and restart FixKey.");
-        if (!RegisterHotKey(source.Handle, 2, 0x4003, 0x46))
-        {
-            UnregisterHotKey(source.Handle, 1);
-            throw new SessionError("Ctrl+Alt+F is already in use. Free it and restart FixKey.");
-        }
+        bindings = new((id, chord) => RegisterHotKey(source.Handle, id, chord.Modifiers | 0x4000, (uint)chord.KeyCode),
+            id => UnregisterHotKey(source.Handle, id));
+        try { bindings.Apply(settings.Menu, settings.Instant, () => { }); }
+        catch (SessionError ex) { notify(ex.Message); configure(null); }
     }
+
+    internal Task ApplyAsync(RuntimeProvider runtime, AppSettings next, Action persist) => dispatcher.InvokeAsync(() =>
+    {
+        if (stopping || pending != null) throw new SessionError("Finish the current edit before saving.");
+        bindings.Apply(next.Menu, next.Instant, persist);
+        settings = next;
+        coordinator = runtime.Provider == null ? null : new(runtime.Provider);
+    }).Task;
 
     private nint Message(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
@@ -60,11 +73,17 @@ internal sealed class HotkeyService
         if (msg == 0x31D) updates++;
         if (msg == 0xFF && InputService.ReadInterruption(lParam, transform?.Armed == true) is string reason)
             Cancel(reason);
-        if (msg == 0x312 && wParam is 1 or 2 && !stopping)
+        if (msg == 0x312 && bindings.TryResolve((int)wParam, out bool instant) && !stopping)
         {
-            bool instant = wParam == 2;
             Diagnostics.Log("HOTKEY", instant ? "instant" : "menu");
             var window = GetForegroundWindow();
+            GetWindowThreadProcessId(window, out var pid);
+            if (pid == Environment.ProcessId || coordinator == null)
+            {
+                if (coordinator == null) notify("Choose a provider in FixKey Settings to start editing.");
+                configure(instant ? settings.Instant : settings.Menu);
+                return 0;
+            }
             dispatcher.InvokeAsync(() => Run(window, instant));
         }
         return 0;
@@ -72,7 +91,7 @@ internal sealed class HotkeyService
 
     private async void Run(nint window, bool instant)
     {
-        if (pending != null || stopping)
+        if (pending != null || stopping || coordinator == null)
         {
             Diagnostics.Log("CANCEL", "busy or exiting");
             return;
@@ -94,7 +113,7 @@ internal sealed class HotkeyService
             };
             foreground = SetWinEventHook(3, 3, 0, watch, 0, 0, 0);
             if (foreground == 0) throw new SessionError("Cannot monitor the foreground window.");
-            await InputService.WaitForReleaseAsync(session.Token);
+            await InputService.WaitForReleaseAsync(session.Token, instant ? settings.Instant.KeyCode : settings.Menu.KeyCode);
             var target = TargetWindow.Current();
             if (target.Window != window) throw new EditCancelled("foreground changed during release");
             settled = target;
@@ -113,7 +132,7 @@ internal sealed class HotkeyService
                     if (UnhookWinEvent(focus)) focus = 0;
                 });
             var selection = new SelectionService(source.Handle, target, () => updates, transform);
-            var popup = new PopupSession(target, selection.Position.Caret ?? selection.Position.Cursor);
+            var popup = new PopupSession(target, selection.Position.Caret ?? selection.Position.Cursor, settings.Presets);
             await coordinator.RunAsync(selection, session.Token, popup, instant);
         }
         catch (EditCancelled ex) { Diagnostics.Log("CANCEL", ex.Message); }
@@ -154,8 +173,7 @@ internal sealed class HotkeyService
 
     private void Close()
     {
-        UnregisterHotKey(source.Handle, 1);
-        UnregisterHotKey(source.Handle, 2);
+        bindings.Dispose();
         RemoveClipboardFormatListener(source.Handle);
         source.Dispose();
         dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);

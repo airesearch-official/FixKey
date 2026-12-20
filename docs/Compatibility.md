@@ -1,5 +1,11 @@
 # FixKey compatibility log
 
+## M4 live verification passed
+
+The tester verified Vertex AI JSON project detection and Test Connection, shortcut editing, theme switching and a live “Translate To Hindi” custom preset. Enabling and disabling Start with Windows immediately added and removed FixKey in Task Manager's Startup Apps. A full sign-in cycle and shortcut conflicts still need manual checks.
+
+The first-launch smoke test opened Settings without credentials. Closing the window left the tray process running and wrote no settings. Automated tests use temporary folders, synthetic keys and simulated registry and shortcut failures. For M4.1, check repeated Save, the temporary confirmation, Close after a theme preview, the native title bar, themed checkboxes and Quit FixKey.
+
 ## M3.1 live verification passed
 
 The tester reported 100% success across Google Translate, Gemini web input and Windows 11 Notepad. The non-activating menu preserved selection in all three. Keyboard and mouse action selection, Instant Fix, Escape and outside-click dismissal all passed.
@@ -9,7 +15,7 @@ The tester reported 100% success across Google Translate, Gemini web input and W
 Repeat in Notepad and Chrome with disposable text and a clipboard marker.
 
 - Press Alt+Q, choose 1 and verify one replacement, Ctrl+Z and the clipboard marker.
-- Use the arrows and Enter for actions 2–4. Try mouse hover and click. Expand 5 and try both temporary presets.
+- Use the arrows and Enter for actions 2–4. Try mouse hover and click. Expand 5 and try both starter presets.
 - Dismiss with Escape and a click outside. Expect no provider call or paste.
 - Press Ctrl+Alt+F and verify grammar repair skips the menu. Check that the animated pill leaves focus in the editor.
 - During a slow response, move the pointer without clicking. Try Escape, switching apps and changing fields in separate runs. The pill should disappear on cancellation or failure.

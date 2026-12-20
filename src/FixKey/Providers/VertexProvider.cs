@@ -49,6 +49,29 @@ internal sealed class VertexCredentials(string? path)
     private readonly SemaphoreSlim gate = new(1);
     private ITokenAccess? scoped;
 
+    internal static void ValidateFile(string file)
+    {
+        try
+        {
+            using var stream = File.OpenRead(file);
+            if (stream.Length > 1024 * 1024) throw new AiException(AiError.Credentials);
+            using var json = JsonDocument.Parse(stream);
+            Validate(json.RootElement);
+            stream.Position = 0;
+            _ = CredentialFactory.FromStream<ServiceAccountCredential>(stream);
+        }
+        catch (Exception) { throw new AiException(AiError.Credentials); }
+    }
+
+    private static void Validate(JsonElement root)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (root.EnumerateObject().Any(p => !names.Add(p.Name)) ||
+            root.GetProperty("type").GetString() != "service_account" ||
+            root.GetProperty("token_uri").GetString() != "https://oauth2.googleapis.com/token")
+            throw new AiException(AiError.Credentials);
+    }
+
     internal static string ResolveProject(string? project, string? file)
     {
         if (!string.IsNullOrWhiteSpace(project)) return project.Trim();
@@ -92,12 +115,7 @@ internal sealed class VertexCredentials(string? path)
         if (stream.Length > 1024 * 1024) throw new AiException(AiError.Credentials);
         using (var json = await JsonDocument.ParseAsync(stream, cancellationToken: token).ConfigureAwait(false))
         {
-            var root = json.RootElement;
-            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (root.EnumerateObject().Any(p => !names.Add(p.Name)) ||
-                root.GetProperty("type").GetString() != "service_account" ||
-                root.GetProperty("token_uri").GetString() != "https://oauth2.googleapis.com/token")
-                throw new AiException(AiError.Credentials);
+            Validate(json.RootElement);
         }
         stream.Position = 0;
         var account = await CredentialFactory.FromStreamAsync<ServiceAccountCredential>(stream, token).ConfigureAwait(false);

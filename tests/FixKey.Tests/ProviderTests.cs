@@ -222,7 +222,8 @@ public class ProviderTests
     [TestMethod]
     public void ProviderOptInAndUnsafeConfiguration()
     {
-        Assert.IsInstanceOfType<MockProvider>(ProviderFactory.Create([], _ => null).Provider);
+        Assert.IsNull(ProviderFactory.Create([], _ => null).Provider);
+        Assert.IsInstanceOfType<MockProvider>(ProviderFactory.Create(["--mock"], _ => null).Provider);
         var env = new Dictionary<string, string> { ["FIXKEY_PROVIDER"] = "vertex", ["FIXKEY_VERTEX_PROJECT"] = "demo" };
         Assert.IsInstanceOfType<VertexProvider>(ProviderFactory.Create([], key => env.GetValueOrDefault(key)).Provider);
         env["FIXKEY_PROVIDER"] = "unknown";

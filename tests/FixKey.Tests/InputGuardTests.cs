@@ -11,10 +11,11 @@ public class InputGuardTests
     [TestMethod]
     public void ReleaseChecksBothWindowsKeysAndChordButNeverMouseButtons()
     {
-        foreach (int vk in new[] { 0x10, 0x11, 0x12, 0x51, 0x46, 0x5B, 0x5C })
-            Assert.IsTrue(InputService.Held(key => key == vk));
-        Assert.IsFalse(InputService.Held(key => key is 1 or 2));
-        Assert.IsFalse(InputService.Held(_ => false));
+        foreach (int shortcut in new[] { 0x51, 0x46, 0x4B })
+        foreach (int vk in new[] { 0x10, 0x11, 0x12, shortcut, 0x5B, 0x5C })
+            Assert.IsTrue(InputService.Held(key => key == vk, shortcut));
+        Assert.IsFalse(InputService.Held(key => key is 1 or 2, 0x51));
+        Assert.IsFalse(InputService.Held(_ => false, 0x46));
     }
 
     [TestMethod]

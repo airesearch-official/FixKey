@@ -7,7 +7,7 @@ using static FixKey.Windows.NativeMethods;
 
 namespace FixKey.Windows;
 
-internal enum MenuCommand { None, Cancel, Up, Down, Accept, First = 10, Last = 16 }
+internal enum MenuCommand { None, Cancel, Up, Down, Accept, First = 10, Last = 18 }
 
 // Installed on the menu's STA only while visible. Callbacks queue UI work and
 // retain only a pending menu command. Unrelated input always reaches the editor.
@@ -45,8 +45,8 @@ internal sealed class MenuInputScope : IDisposable
 
     internal static MenuCommand Map(int vk) => vk switch
     {
-        >= 0x31 and <= 0x37 => MenuCommand.First + (vk - 0x31),
-        >= 0x61 and <= 0x67 => MenuCommand.First + (vk - 0x61),
+        >= 0x31 and <= 0x39 => MenuCommand.First + (vk - 0x31),
+        >= 0x61 and <= 0x69 => MenuCommand.First + (vk - 0x61),
         0x26 => MenuCommand.Up,
         0x28 or 0x09 => MenuCommand.Down,
         0x0D => MenuCommand.Accept,

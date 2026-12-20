@@ -14,6 +14,7 @@ internal partial class StatusPill : Window, IDisposable
     internal StatusPill(ActionChoice choice)
     {
         InitializeComponent();
+        Themes.ThemeService.Attach(this);
         DataContext = new StatusViewModel(choice);
     }
 

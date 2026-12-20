@@ -4,10 +4,10 @@
     WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
     Focusable="False" IsHitTestVisible="False" Topmost="True" AllowsTransparency="True"
     Background="Transparent" Width="150" Height="54">
-    <Border Margin="8" Background="#202126" BorderBrush="#484A52" BorderThickness="1" CornerRadius="19">
+    <Border Margin="8" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="19">
         <Border.Effect><DropShadowEffect BlurRadius="9" Opacity=".3" ShadowDepth="2"/></Border.Effect>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Path Width="16" Height="16" Data="M8,1 A7,7 0 1 1 1,8" Stroke="#7BE2DA" StrokeThickness="2"
+            <Path Width="16" Height="16" Data="M8,1 A7,7 0 1 1 1,8" Stroke="{DynamicResource Accent}" StrokeThickness="2"
                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin=".5,.5">
                 <Path.RenderTransform><RotateTransform/></Path.RenderTransform>
                 <Path.Triggers>
@@ -21,7 +21,7 @@
                     </EventTrigger>
                 </Path.Triggers>
             </Path>
-            <TextBlock Margin="9,0,0,1" Text="{Binding Label}" Foreground="#F5F6FA" FontSize="14"
+            <TextBlock Margin="9,0,0,1" Text="{Binding Label}" Foreground="{DynamicResource Ink}" FontSize="14"
                        FontFamily="Segoe UI Variable Text, Segoe UI" FontWeight="SemiBold"/>
         </StackPanel>
     </Border>

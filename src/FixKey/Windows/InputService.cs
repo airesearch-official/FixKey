@@ -6,11 +6,11 @@ namespace FixKey.Windows;
 
 internal static class InputService
 {
-    private static readonly int[] Chord = [0x10, 0x11, 0x12, 0x51, 0x46, 0x5B, 0x5C];
-    internal static bool Held(Func<int, bool> down) => Chord.Any(down);
+    private static readonly int[] Modifiers = [0x10, 0x11, 0x12, 0x5B, 0x5C];
+    internal static bool Held(Func<int, bool> down, int key) => Modifiers.Any(down) || down(key);
     private static bool Down(int key) => GetAsyncKeyState(key) < 0;
 
-    internal static async Task WaitForReleaseAsync(CancellationToken token)
+    internal static async Task WaitForReleaseAsync(CancellationToken token, int shortcutKey)
     {
         var timer = Stopwatch.StartNew();
         if (Down(0x12))
@@ -19,7 +19,7 @@ internal static class InputService
             Input[] mask = [new() { Type = 1, Key = 0xFC }, new() { Type = 1, Key = 0xFC, Flags = 2 }];
             if (SendInput(2, mask, 40) != 2) throw new SessionError("Windows blocked the Alt menu guard.");
         }
-        while (Held(Down))
+        while (Held(Down, shortcutKey))
         {
             if (timer.ElapsedMilliseconds >= 1200)
                 throw new SessionError("Release the shortcut keys and try again.");
@@ -63,7 +63,7 @@ internal static class InputService
 
     internal static void Send(char key)
     {
-        if (Held(Down)) throw new EditCancelled("shortcut or modifier still down");
+        if (Held(Down, key)) throw new EditCancelled("input key or modifier still down");
         Input[] events = [
             new() { Type = 1, Key = 17 },
             new() { Type = 1, Key = key },

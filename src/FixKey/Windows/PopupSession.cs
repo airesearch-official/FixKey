@@ -1,14 +1,15 @@
 using FixKey.Core;
 using FixKey.Views;
+using FixKey.Settings;
 
 namespace FixKey.Windows;
 
 // Windows live on the message-pumping STA with the hotkey listener. No modal dispatcher loop.
-internal sealed class PopupSession(TargetWindow target, Point anchor) : IRewriteUi
+internal sealed class PopupSession(TargetWindow target, Point anchor, Preset[] presets) : IRewriteUi
 {
     public async Task<ActionChoice?> ChooseAsync(CancellationToken token)
     {
-        var menu = new ActionMenu(anchor);
+        var menu = new ActionMenu(anchor, presets);
         ActionChoice? choice;
         try
         {
