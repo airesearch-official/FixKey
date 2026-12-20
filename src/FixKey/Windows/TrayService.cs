@@ -21,6 +21,14 @@ internal sealed class TrayService : IDisposable
         icon.DoubleClick += (_, _) => settings();
     }
 
+    internal void Restore()
+    {
+        // Reuse this NotifyIcon and its ID even if WinForms also saw the broadcast.
+        icon.Visible = false;
+        icon.Visible = true;
+        Core.Diagnostics.Log("TRAY", "TaskbarCreated handled");
+    }
+
     internal void Update(string summary)
     {
         header.Text = summary.Replace("&", "&&");

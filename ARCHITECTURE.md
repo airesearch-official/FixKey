@@ -2,15 +2,15 @@
 
 Approved design. See [the roadmap](ROADMAP.md) for acceptance tests.
 
-FixKey runs in the Windows 10/11 x64 notification area. A shortcut captures a selection, an action transforms it, and one ordinary paste replaces it if the target is still safe. The first engineering question is whether we can do this reliably across editors. Milestone 1 answers it offline.
+FixKey runs in the Windows 10/11 x64 notification area. A shortcut captures a selection, an action transforms it, and one ordinary paste replaces it if the target is still safe. See [tested editors and current limits](docs/Compatibility.md).
 
 ## Platform decision
 
-C# 14, WPF, `net10.0-windows`, x64. SDK 10.0.405. Publish self-contained for `win-x64` in M5. [Microsoft supports .NET 10 LTS through November 14, 2028](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core).
+C# 14, WPF, `net10.0-windows`, x64. SDK 10.0.405. Publish self-contained for `win-x64` with [Publish.ps1](scripts/Publish.ps1). [Microsoft supports .NET 10 LTS through November 14, 2028](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core).
 
-## Proposed repository
+## Repository
 
-Create files only as their milestone begins. Keep one production assembly with internal boundaries and one Windows test project.
+One production assembly with internal boundaries and one Windows test project.
 
 ```text
 FixKey/
@@ -26,20 +26,20 @@ FixKey/
     Publish.ps1
   docs/
     Compatibility.md
+    Providers.md
   src/FixKey/
     FixKey.csproj
     packages.lock.json
+    packages.publish.lock.json
+    Program.cs
     App.xaml
     App.xaml.cs
     app.manifest
     Assets/FixKey.ico
     Core/
-      RewriteSession.cs
+      Diagnostics.cs
       RewriteCoordinator.cs
-      RewriteAction.cs
-      ISelectionService.cs
       IAiProvider.cs
-      RewriteResult.cs
     Windows/
       NativeMethods.cs
       TrayService.cs
@@ -47,12 +47,13 @@ FixKey/
       TargetWindow.cs
       SelectionService.cs
       ClipboardSnapshot.cs
-      ClipboardService.cs
       InputService.cs
       PopupPlacement.cs
       PopupSession.cs
       MenuInputScope.cs
       StartupService.cs
+      SessionGuard.cs
+      ShortcutBindings.cs
     Providers/
       ProviderFactory.cs
       HttpProvider.cs
@@ -76,6 +77,7 @@ FixKey/
       StatusPill.xaml
       SettingsWindow.xaml
     Themes/
+      ThemeService.cs
       Shared.xaml
       Light.xaml
       Dark.xaml
@@ -87,12 +89,17 @@ FixKey/
     ProviderTests.cs
     PromptTests.cs
     SettingsTests.cs
+    SettingsWindowTests.cs
+    InputGuardTests.cs
+    PopupFlowTests.cs
+    PopupPlacementTests.cs
+    PopupWindowTests.cs
     Fixtures/
 ```
 
 ## Dependencies
 
-Stable pins for .NET 10. Restore and lock dependencies when their feature lands.
+Locked .NET 10 dependencies. The publish lock also records the SDK’s ILLink tasks and the win-x64 target.
 
 | Scope | Package | Purpose |
 |---|---|---|
@@ -106,13 +113,15 @@ Use the Windows Desktop framework for WPF, UI Automation and WinForms `NotifyIco
 ## Ownership and lifetime
 
 - App composes services explicitly, acquires a per-user session mutex, and uses explicit shutdown. Closing Settings leaves the tray running. Exit cancels work, finishes pending clipboard cleanup, unregisters shortcuts, removes listeners and disposes the icon.
-- Views bind to view models. View models expose commands and UI state. Only Windows services touch native handles, keyboard input and the clipboard. Core coordinates through interfaces. Providers receive text and action instructions only.
+- The hidden top-level HWND receives the registered `TaskbarCreated` message. TrayService refreshes the existing icon on the UI dispatcher. No tray polling is required.
+- SessionGuard handles session and power notifications on the hotkey dispatcher. Lock, disconnect and suspend cancel the active rewrite and invalidate queued requests. Unlock, reconnect and resume reacquire each shortcut independently once the session is available. The app reports conflicts. Pending clipboard cleanup runs even after cancellation.
+- Views bind to view models. Windows services own shortcut registration, input monitoring and clipboard transactions. Core coordinates through interfaces. Providers receive text and action instructions only.
 - One cancellable session at a time. Ignore key repeats and reject overlapping requests. Each completion must match the active session ID. Cancel on exit, session lock, unexpected focus change or user cancellation. Drop stale replies.
 - Keep the WPF dispatcher responsive. Run clipboard work on a dedicated STA with a message pump, UI Automation on a separate MTA worker, and network calls asynchronously. Bound retries and abandon stale work without allowing late writes. A timeout cannot forcibly interrupt every blocked native call.
 
 ## Windows interaction
 
-M1 groups hotkey and WinEvent handling in HotkeyService, clipboard transactions in SelectionService, and tray lifetime in App. Directory.Build.props sets the shared target and language version. The offline mock uses a 100 ms default delay and a 300 ms paste grace period pending manual calibration.
+HotkeyService owns hotkey and WinEvent handling, SelectionService manages clipboard transactions and App owns the tray lifetime. Directory.Build.props sets the shared target and language version. The offline mock uses a 100 ms default delay and a 300 ms paste grace period pending manual calibration.
 
 During capture, only the foreground window hook monitors for focus changes. After capture and any menu interaction, RewriteCoordinator arms TransformWatch for raw input and control focus changes. It stays armed through asynchronous selection validation. SelectionService disarms it before Ctrl+V. Cancellation, failure and unchanged results also dispose the watch. A device-backed key-down or button press cancels the transform. Pointer movement, releases and packets without a device handle are ignored. Diagnostics record the phase and event kind without the key identity.
 
@@ -168,5 +177,5 @@ Send the selection unchanged in the user message. Keep editing instructions in t
 
 - The tray shows the effective provider, Settings and Exit. ShortcutBindings reserves new combinations while retaining the old registrations. It commits the new mapping after persistence succeeds. StartupService restores the prior Run value on persistence failure. Tabs cover Providers, Shortcuts, Actions/Prompts and General. The Settings window edits a separate draft. Theme changes are previewed on each window’s dispatcher. Validate before saving. Use shared WPF resources for Fluent-style spacing, typography, keyboard focus and System/Dark/Light themes. Follow system changes and high contrast.
 - Store versioned settings in `%AppData%\FixKey\settings.json` using atomic replacement. Encrypt API keys before serialization with ProtectedData and CurrentUser. Keep only the path to external service-account files. On decryption failure request re-entry. Never persist selections, responses, bearer tokens or plaintext keys. Exclude local secrets and build output from Git.
-- Explain which provider receives the selection before first use. Use local notifications for errors without body text or secrets. Start with Windows is opt-in via a quoted executable path in HKCU's Run key. Removing the setting removes only FixKey's entry.
-- Publish Release for win-x64 with self-contained single-file output, native libraries included for self-extraction, trimming disabled and symbols separate. [Single-file deployment](https://learn.microsoft.com/en-us/dotnet/core/deploying/single-file/overview) can extract native files at runtime. The executable is portable. Settings and encrypted credentials remain tied to the Windows user environment.
+- Explain which provider receives the selection before first use. Use local notifications for errors without body text or secrets. Start with Windows is opt-in via a quoted executable path in HKCU's Run key. Removing the setting removes only FixKey's entry. When enabled, launching the app refreshes an outdated path using the current executable.
+- Publish Release for win-x64 with compressed, self-contained single-file output, native libraries included for self-extraction, trimming disabled and symbols omitted. [Single-file deployment](https://learn.microsoft.com/en-us/dotnet/core/deploying/single-file/overview) can extract native files at runtime. The executable is portable. Settings and encrypted credentials remain tied to the Windows user environment.

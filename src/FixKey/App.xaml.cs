@@ -68,6 +68,12 @@ public partial class App : System.Windows.Application
             runtime = RuntimeProvider.Missing;
         }
 
+        try { StartupService.Current().RefreshPath(current.Startup); }
+        catch (Exception)
+        {
+            startupWarning ??= "Couldn't update Start with Windows. Check permissions and save Settings again.";
+        }
+
         ThemeService.Select(current.Theme);
         tray = new TrayService(() => OpenSettings(), Stop);
         tray.Update(runtime.Summary);
@@ -76,7 +82,8 @@ public partial class App : System.Windows.Application
             try
             {
                 var service = new HotkeyService(runtime, current, Notify,
-                    chord => Dispatcher.InvokeAsync(() => OpenSettings(chord)));
+                    chord => Dispatcher.InvokeAsync(() => OpenSettings(chord)),
+                    () => Dispatcher.InvokeAsync(() => { if (!stopping) tray?.Restore(); }));
                 Dispatcher.InvokeAsync(() =>
                 {
                     engine = service;
@@ -144,6 +151,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        stopping = true;
         tray?.Dispose();
         instance?.Dispose();
         base.OnExit(e);

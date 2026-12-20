@@ -24,6 +24,7 @@ internal static class NativeMethods
 
     internal delegate void WinEvent(nint hook, uint kind, nint hwnd, int obj, int child, uint thread, uint time);
 
+    [DllImport(User, CharSet = CharSet.Unicode)] internal static extern int RegisterWindowMessage(string name);
     [DllImport(User)] internal static extern bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint key);
     [DllImport(User)] internal static extern bool UnregisterHotKey(nint hwnd, int id);
     [DllImport(User)] internal static extern nint GetForegroundWindow();

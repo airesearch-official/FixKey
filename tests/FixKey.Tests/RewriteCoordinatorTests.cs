@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using FixKey.Core;
 using FixKey.Providers;
 using FixKey.Windows;
@@ -93,6 +94,47 @@ public class RewriteCoordinatorTests
             CollectionAssert.AreEqual(new[] { "copy", "armed", "disarmed", "paste" }, events);
         }
         Assert.IsFalse(watch.Armed);
+    }
+
+    [TestMethod]
+    public async Task LockAndSuspendRejectLateReplyUntilBothAreCleared()
+    {
+        using var session = new CancellationTokenSource();
+        var provider = new Delayed();
+        var editor = new Editor();
+        int resumed = 0;
+        var guard = new SessionGuard(_ => session.Cancel(), () => resumed++);
+        var run = new RewriteCoordinator(provider).RunAsync(editor, session.Token);
+        guard.PowerChanged(PowerModes.StatusChange);
+        Assert.IsFalse(session.IsCancellationRequested);
+        guard.SessionChanged(SessionSwitchReason.SessionLock);
+        Assert.IsTrue(session.IsCancellationRequested);
+        guard.PowerChanged(PowerModes.Suspend);
+        guard.SessionChanged(SessionSwitchReason.SessionUnlock);
+        Assert.IsTrue(guard.Blocked);
+        Assert.AreEqual(0, resumed);
+        guard.PowerChanged(PowerModes.Resume);
+        Assert.IsFalse(guard.Blocked);
+        Assert.AreEqual(1, resumed);
+        provider.Completion.SetResult("the");
+        await Assert.ThrowsAsync<OperationCanceledException>(() => run);
+        Assert.IsFalse(editor.Watch.Armed);
+        Assert.AreEqual(0, editor.Pastes);
+    }
+
+    [TestMethod]
+    public async Task HundredOfflineEditsLeaveNoArmedWatch()
+    {
+        int subscriptions = 0;
+        var engine = new RewriteCoordinator(new MockProvider(0));
+        var editor = new Editor { Watch = new TransformWatch(() => subscriptions++, () => subscriptions--) };
+        for (int i = 1; i <= 100; i++)
+        {
+            await engine.RunAsync(editor, default);
+            Assert.AreEqual(i, editor.Copies);
+            Assert.AreEqual(i, editor.Pastes);
+            Assert.AreEqual(0, subscriptions);
+        }
     }
 
     [TestMethod]

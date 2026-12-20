@@ -18,6 +18,11 @@ internal sealed class StartupService(Func<string?> read, Action<string?> write, 
             else key.SetValue("FixKey", value, RegistryValueKind.String);
         }, Environment.ProcessPath!);
 
+    internal void RefreshPath(bool enabled)
+    {
+        if (enabled) Apply(true, () => { });
+    }
+
     internal void Apply(bool enabled, Action persist)
     {
         string? previous = read();

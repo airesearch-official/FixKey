@@ -171,6 +171,42 @@ public class SettingsTests
     }
 
     [TestMethod]
+    public void PortableStartupRefreshOnlyWritesWhenEnabledAndPathChanged()
+    {
+        string? entry = "old";
+        int writes = 0;
+        var service = new StartupService(() => entry, value => { entry = value; writes++; }, @"D:\Portable Apps\FixKey.exe");
+        service.RefreshPath(false);
+        Assert.AreEqual(0, writes);
+        service.RefreshPath(true);
+        Assert.AreEqual("\"D:\\Portable Apps\\FixKey.exe\"", entry);
+        service.RefreshPath(true);
+        Assert.AreEqual(1, writes);
+    }
+
+    [TestMethod]
+    public void ResumeReacquiresLostRegistrationWithoutDisablingOtherShortcutOnConflict()
+    {
+        Dictionary<int, Shortcut> os = [];
+        bool conflict = false;
+        var alerts = new List<string>();
+        using var bindings = new ShortcutBindings((id, chord) =>
+            !(conflict && chord == Shortcut.Menu) && os.TryAdd(id, chord), id => os.Remove(id));
+        bindings.Apply(Shortcut.Menu, Shortcut.Instant, () => { });
+        var stale = os.Keys.ToArray();
+        os.Clear();
+        conflict = true;
+        bindings.Renew(Shortcut.Menu, Shortcut.Instant, alerts.Add);
+        Assert.AreEqual(1, alerts.Count);
+        Assert.IsTrue(bindings.TryResolve(os.Single().Key, out bool instant) && instant);
+        foreach (var id in stale) Assert.IsFalse(bindings.TryResolve(id, out _));
+        conflict = false;
+        bindings.Renew(Shortcut.Menu, Shortcut.Instant, alerts.Add);
+        Assert.AreEqual(2, os.Count);
+        Assert.AreEqual(1, alerts.Count);
+    }
+
+    [TestMethod]
     public void StartupOnlyUpdatesItsOwnValueAndRollsBackOnPersistenceFailure()
     {
         var registry = new Dictionary<string, string> { ["Other"] = "untouched" };

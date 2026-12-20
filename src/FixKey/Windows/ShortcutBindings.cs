@@ -16,6 +16,26 @@ internal sealed class ShortcutBindings(Func<int, Shortcut, bool> register, Actio
         return direct || active.ContainsValue(id);
     }
 
+    // Windows has no query for a particular registration. Reacquire each chord
+    // separately so a conflict after sleep doesn't disable the other shortcut.
+    internal void Renew(Shortcut menu, Shortcut fix, Action<string> warn)
+    {
+        instant = fix;
+        foreach (var chord in new[] { menu, fix })
+        {
+            if (active.Remove(chord, out int old)) release(old);
+            int id = NextId();
+            if (register(id, chord)) active.Add(chord, id);
+            else warn($"{chord} is unavailable. Choose another shortcut in Settings.");
+        }
+    }
+
+    private int NextId()
+    {
+        do { nextId = nextId % 0xBFFF + 1; } while (active.ContainsValue(nextId));
+        return nextId;
+    }
+
     internal void Apply(Shortcut menu, Shortcut fix, Action persist)
     {
         if (!menu.Valid || !fix.Valid || menu == fix)
@@ -27,8 +47,7 @@ internal sealed class ShortcutBindings(Func<int, Shortcut, bool> register, Actio
             {
                 if (!active.TryGetValue(chord, out int id))
                 {
-                    do { id = nextId = nextId % 0xBFFF + 1; }
-                    while (active.ContainsValue(id) || next.ContainsValue(id));
+                    id = NextId();
                     if (!register(id, chord)) throw new SessionError($"{chord} is unavailable. Choose another shortcut.");
                 }
                 next.Add(chord, id);

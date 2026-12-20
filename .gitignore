@@ -4,6 +4,8 @@ obj/
 *.user
 TestResults/
 artifacts/
+dist/
+/FixKey.exe
 .env*
 *credentials*.json
 *service-account*.json

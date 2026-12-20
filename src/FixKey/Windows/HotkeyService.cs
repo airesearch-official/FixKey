@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using FixKey.Core;
@@ -11,6 +12,9 @@ namespace FixKey.Windows;
 internal sealed class HotkeyService
 {
     private readonly HwndSource source;
+    private readonly int taskbarCreated = RegisterWindowMessage("TaskbarCreated");
+    private readonly Action restoreTray;
+    private readonly SessionGuard guard;
     private RewriteCoordinator? coordinator;
     private readonly ShortcutBindings bindings;
     private AppSettings settings;
@@ -39,8 +43,10 @@ internal sealed class HotkeyService
         pending.Cancel();
     }
 
-    internal HotkeyService(RuntimeProvider runtime, AppSettings settings, Action<string> notify, Action<Shortcut?> configure)
+    internal HotkeyService(RuntimeProvider runtime, AppSettings settings, Action<string> notify, Action<Shortcut?> configure,
+        Action restoreTray)
     {
+        this.restoreTray = restoreTray;
         this.configure = configure;
         this.settings = settings;
         coordinator = runtime.Provider == null ? null : new(runtime.Provider);
@@ -51,8 +57,24 @@ internal sealed class HotkeyService
             throw new SessionError("Windows couldn't start clipboard monitoring.");
         bindings = new((id, chord) => RegisterHotKey(source.Handle, id, chord.Modifiers | 0x4000, (uint)chord.KeyCode),
             id => UnregisterHotKey(source.Handle, id));
+        guard = new SessionGuard(Cancel, RenewShortcuts);
         try { bindings.Apply(settings.Menu, settings.Instant, () => { }); }
         catch (SessionError ex) { notify(ex.Message); configure(null); }
+        SystemEvents.SessionSwitch += SessionChanged;
+        SystemEvents.PowerModeChanged += PowerChanged;
+    }
+
+    private void SessionChanged(object sender, SessionSwitchEventArgs e) =>
+        dispatcher.InvokeAsync(() => { if (!stopping) guard.SessionChanged(e.Reason); }, DispatcherPriority.Send);
+
+    private void PowerChanged(object sender, PowerModeChangedEventArgs e) =>
+        dispatcher.InvokeAsync(() => { if (!stopping) guard.PowerChanged(e.Mode); }, DispatcherPriority.Send);
+
+    private void RenewShortcuts()
+    {
+        bool conflict = false;
+        bindings.Renew(settings.Menu, settings.Instant, message => { conflict = true; notify(message); });
+        Diagnostics.Log("RESUME", conflict ? "shortcut conflict" : "shortcuts registered");
     }
 
     internal Task ApplyAsync(RuntimeProvider runtime, AppSettings next, Action persist) => dispatcher.InvokeAsync(() =>
@@ -65,6 +87,7 @@ internal sealed class HotkeyService
 
     private nint Message(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
+        if (taskbarCreated != 0 && msg == taskbarCreated && !stopping) restoreTray();
         if (msg == 0x10) // WM_CLOSE must also wait for clipboard cleanup.
         {
             handled = true;
@@ -73,7 +96,7 @@ internal sealed class HotkeyService
         if (msg == 0x31D) updates++;
         if (msg == 0xFF && InputService.ReadInterruption(lParam, transform?.Armed == true) is string reason)
             Cancel(reason);
-        if (msg == 0x312 && bindings.TryResolve((int)wParam, out bool instant) && !stopping)
+        if (msg == 0x312 && bindings.TryResolve((int)wParam, out bool instant) && !stopping && !guard.Blocked)
         {
             Diagnostics.Log("HOTKEY", instant ? "instant" : "menu");
             var window = GetForegroundWindow();
@@ -84,7 +107,11 @@ internal sealed class HotkeyService
                 configure(instant ? settings.Instant : settings.Menu);
                 return 0;
             }
-            dispatcher.InvokeAsync(() => Run(window, instant));
+            long generation = guard.Generation;
+            dispatcher.InvokeAsync(() =>
+            {
+                if (!guard.Blocked && generation == guard.Generation) Run(window, instant);
+            });
         }
         return 0;
     }
@@ -173,6 +200,8 @@ internal sealed class HotkeyService
 
     private void Close()
     {
+        SystemEvents.SessionSwitch -= SessionChanged;
+        SystemEvents.PowerModeChanged -= PowerChanged;
         bindings.Dispose();
         RemoveClipboardFormatListener(source.Handle);
         source.Dispose();

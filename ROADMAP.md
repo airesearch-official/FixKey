@@ -61,6 +61,8 @@ M4 passed [manual verification](docs/Compatibility.md). See [the setup guide](do
 
 ## Milestone 5 — Harden and package the public release
 
+The portable build passed M5 manual verification. The compressed v1.0.0 EXE passed launch, single-instance, shutdown and offline probe checks. See the [verification log](docs/Compatibility.md) for measured results and remaining platform coverage.
+
 **Build** scripts/Publish.ps1 around locked restore, Release tests and self-contained single-file `dotnet publish` for win-x64. Add a beginner README, MIT LICENSE, compatibility table, privacy notes, troubleshooting, build instructions and startup removal steps.
 
 **Test**
